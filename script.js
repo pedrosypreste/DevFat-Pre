@@ -2,6 +2,50 @@ function validarEmail(email) {
   return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim());
 }
 
+function iniciarMusicaDeFundo() {
+  if (document.getElementById("musica-fundo")) return;
+
+  const scriptAtual = document.querySelector('script[src$="script.js"]');
+  if (!scriptAtual) return;
+
+  const audio = document.createElement("audio");
+  audio.id = "musica-fundo";
+  audio.src = new URL("Poppie_Cups.wav", scriptAtual.src).href;
+  audio.loop = true;
+  audio.preload = "auto";
+  audio.volume = 0.35;
+  audio.style.display = "none";
+  document.body.appendChild(audio);
+
+  const tempoSalvo = Number(localStorage.getItem("tempoMusicaFundo"));
+  if (Number.isFinite(tempoSalvo) && tempoSalvo > 0) {
+    audio.addEventListener(
+      "loadedmetadata",
+      () => {
+        audio.currentTime = tempoSalvo;
+      },
+      { once: true },
+    );
+  }
+
+  const tocarMusica = () => {
+    audio.play().catch(() => {});
+  };
+
+  tocarMusica();
+  ["pointerdown", "keydown"].forEach((evento) => {
+    document.addEventListener(evento, tocarMusica, { once: true });
+  });
+
+  setInterval(() => {
+    if (!audio.paused) {
+      localStorage.setItem("tempoMusicaFundo", String(audio.currentTime));
+    }
+  }, 2000);
+}
+
+iniciarMusicaDeFundo();
+
 function cadastro() {
   const emailInput = document.getElementById("email-cadastro");
   const senhaInput = document.getElementById("senha-cadastro");
