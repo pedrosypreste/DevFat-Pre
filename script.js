@@ -1,3 +1,7 @@
+function validarEmail(email) {
+  return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim());
+}
+
 function cadastro() {
   const emailInput = document.getElementById("email-cadastro");
   const senhaInput = document.getElementById("senha-cadastro");
@@ -6,6 +10,13 @@ function cadastro() {
   const generoInput = document.getElementById("genero");
   const idadeInput = document.getElementById("idade");
   const mensagemErro = document.getElementById("mensagem-erro");
+
+  if (!validarEmail(emailInput.value)) {
+    if (mensagemErro)
+      mensagemErro.textContent = "Digite um email válido!";
+    emailInput.focus();
+    return;
+  }
 
   if (!apelidoInput.value || !generoInput.value || !idadeInput.value) {
     if (mensagemErro)
@@ -36,12 +47,17 @@ function cadastro() {
 }
 
 function LogIn() {
-  const email = document
-    .getElementById("email-login")
-    .value.toLowerCase()
-    .trim();
+  const emailInput = document.getElementById("email-login");
+  const email = emailInput.value.toLowerCase().trim();
   const senha = document.getElementById("senha-login").value;
   const mensagemErro = document.getElementById("mensagem-erro");
+
+  if (!validarEmail(email)) {
+    if (mensagemErro)
+      mensagemErro.textContent = "Digite um email válido!";
+    emailInput.focus();
+    return;
+  }
 
   const jsonsalvo = localStorage.getItem("cadastrousuario");
 
@@ -79,9 +95,77 @@ function publicar() {
     return;
   }
 
-  const publicacao = { texto: campoTexto.value };
+  const publicacao = {
+    texto: campoTexto.value.trim(),
+    data: new Date().toISOString(),
+  };
+
+  const publicacoes = obterPublicacoesBlog(emailLogado);
+  publicacoes.push(publicacao);
+  localStorage.setItem(
+    "blogpublicacoes_" + emailLogado,
+    JSON.stringify(publicacoes),
+  );
   localStorage.setItem("blogtexto_" + emailLogado, JSON.stringify(publicacao));
-  alert("Postagem do blog salva com sucesso!");
+  exibirPublicacoesBlog(publicacoes);
+  campoTexto.value = "";
+}
+
+function obterPublicacoesBlog(emailLogado) {
+  const chavePublicacoes = "blogpublicacoes_" + emailLogado;
+  const jsonPublicacoes = localStorage.getItem(chavePublicacoes);
+
+  if (jsonPublicacoes) {
+    try {
+      const publicacoes = JSON.parse(jsonPublicacoes);
+      if (Array.isArray(publicacoes)) return publicacoes;
+    } catch (erro) {
+      localStorage.removeItem(chavePublicacoes);
+    }
+  }
+
+  const jsonUltimaPublicacao = localStorage.getItem(
+    "blogtexto_" + emailLogado,
+  );
+  if (!jsonUltimaPublicacao) return [];
+
+  try {
+    const ultimaPublicacao = JSON.parse(jsonUltimaPublicacao);
+    if (ultimaPublicacao && ultimaPublicacao.texto) {
+      const publicacoes = [ultimaPublicacao];
+      localStorage.setItem(chavePublicacoes, JSON.stringify(publicacoes));
+      return publicacoes;
+    }
+  } catch (erro) {
+    localStorage.removeItem("blogtexto_" + emailLogado);
+  }
+
+  return [];
+}
+
+function exibirPublicacoesBlog(publicacoes) {
+  const container = document.getElementById("publicacoes-blog");
+  if (!container) return;
+
+  container.replaceChildren();
+  if (!Array.isArray(publicacoes)) return;
+
+  [...publicacoes].reverse().forEach((publicacao) => {
+    const card = document.createElement("article");
+    card.className = "card-publicacao";
+
+    const data = document.createElement("time");
+    data.className = "data-publicacao";
+    data.textContent = publicacao.data
+      ? new Date(publicacao.data).toLocaleString("pt-BR")
+      : "Publicação";
+
+    const texto = document.createElement("p");
+    texto.textContent = publicacao.texto;
+
+    card.append(data, texto);
+    container.append(card);
+  });
 }
 
 function publicarbio() {
@@ -102,18 +186,11 @@ function publicarbio() {
 
 function blogunload() {
   const paragrafo = document.getElementById("texto-blog");
-  if (!paragrafo) return;
-
   const emailLogado = localStorage.getItem("usuarioLogado");
 
   if (emailLogado) {
-    const jsonsalvo = localStorage.getItem("blogtexto_" + emailLogado);
-    if (jsonsalvo) {
-      const usuario = JSON.parse(jsonsalvo);
-      paragrafo.value = usuario.texto || "";
-    } else {
-      paragrafo.value = "";
-    }
+    if (paragrafo) paragrafo.value = "";
+    exibirPublicacoesBlog(obterPublicacoesBlog(emailLogado));
 
     const foto1 = localStorage.getItem("salva_foto1_" + emailLogado);
     const foto2 = localStorage.getItem("salva_foto2_" + emailLogado);
@@ -123,7 +200,8 @@ function blogunload() {
     if (foto1 && elementoFoto1) elementoFoto1.src = foto1;
     if (foto2 && elementoFoto2) elementoFoto2.src = foto2;
   } else {
-    paragrafo.value = "";
+    if (paragrafo) paragrafo.value = "";
+    exibirPublicacoesBlog([]);
   }
 }
 
